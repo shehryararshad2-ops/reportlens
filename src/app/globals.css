@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4f6f3;
+  --color-sheet: #ffffff;
+  --color-ink: #15233b;
+  --color-slate: #586378;
+  --color-rule: #d6dbd3;
+  --color-marker: #f3e46b;
+  --color-marker-ink: #4a4200;
+  --color-risk: #a3262a;
+  --color-good: #2c6a4e;
+  --color-amber: #8a5c00;
+
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Highlighter stroke: the visual signature for anything tied to a source page. */
+.marker {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0.2em,
+    color-mix(in srgb, var(--color-marker) 85%, transparent) 0.35em,
+    var(--color-marker) 92%,
+    transparent 99%
+  );
+  background-size: 100% 78%;
+  background-position: 0 70%;
+  background-repeat: no-repeat;
+}
+
+.marker-sweep {
+  background-image: linear-gradient(
+    transparent 58%,
+    color-mix(in srgb, var(--color-marker) 55%, transparent) 58%,
+    color-mix(in srgb, var(--color-marker) 55%, transparent) 92%,
+    transparent 92%
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* The one orchestrated moment: the memo's highlights draw in once on load. */
+@media (prefers-reduced-motion: no-preference) {
+  .draw-in {
+    animation: draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes draw {
+    from {
+      background-size: 0% 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+}
+
+@media print {
+  html {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-flat {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  details > :not(summary) {
+    display: block;
+  }
+}
