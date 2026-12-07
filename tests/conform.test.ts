@@ -44,3 +44,11 @@ test("comparison sides default to page 0", () => {
   assert.deepEqual(c.changes[0].prior, { page: 0, quote: "" });
   assert.equal(c.changes[0].kind, "tone");
 });
+
+import { jsonIn } from "../src/lib/claude";
+
+test("a JSON answer written as text is recovered", () => {
+  assert.deepEqual(jsonIn('Here you go:\n```json\n{"a": {"b": 1}}\n```'), { a: { b: 1 } });
+  assert.equal(jsonIn("no json here"), undefined);
+  assert.equal(jsonIn("{broken"), undefined);
+});
