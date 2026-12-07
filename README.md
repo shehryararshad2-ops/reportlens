@@ -2,7 +2,7 @@
 
 Upload a company's annual report and get a one-page memo: what the company does, key figures, top risks, a SWOT, red flags and questions for management. Every point carries the page it came from, and every quoted figure is checked against the report text.
 
-**Live demo:** _add your Vercel link here_
+**Live demo:** https://reportlens-rosy.vercel.app
 
 ![Sample memo](docs/sample-memo.png)
 
