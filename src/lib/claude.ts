@@ -49,12 +49,16 @@ export function checkAccess(code: unknown): Response | null {
 
 export function apiError(err: unknown): Response {
   console.error(err);
+  // Shown to the user so a failure can be diagnosed without server logs.
+  // API error messages never contain the key.
+  const detail = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").slice(0, 300);
   if (err instanceof Anthropic.APIError) {
     if (err.status === 401) return fail(502, "The Anthropic API key was rejected. The site owner needs to check it in Vercel.");
     if (err.status === 429) return fail(429, "Too many analyses at once. Wait a minute and try again.");
+    if (err.status === 529 || err.status === 503) return fail(503, "Claude is busy right now. Wait a minute and try again.");
     if (err.status === 400 && /credit/i.test(err.message)) {
       return fail(402, "The Anthropic account is out of credit. The site owner needs to top it up.");
     }
   }
-  return fail(500, "The analysis failed partway through. Try again, and if it keeps failing, try a different report.");
+  return fail(500, `The analysis failed partway through. Try again, and if it keeps failing, try a different report. (Details: ${detail})`);
 }
