@@ -54,7 +54,11 @@ export async function POST(req: Request) {
     // If the figures call failed, the memo still stands; the scorecard says
     // it couldn't be worked out.
     let financials: Financials = { currency: "", current_year: 0, figures: [] };
-    if (finRes.status === "fulfilled") financials = finRes.value;
+    if (finRes.status === "fulfilled") {
+      financials = finRes.value;
+      // A figure without a real number can't be checked or used.
+      financials.figures = financials.figures.filter((f) => Number.isFinite(f.value));
+    }
     else console.error("Figures extraction failed:", finRes.reason);
     const { checked: figuresChecked, usable: figuresUsable } = verifyFinancials(financials, pages);
 

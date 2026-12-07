@@ -2,23 +2,35 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { PageText } from "./types";
+import { conform, type Schema } from "./conform";
 
 export const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 
-export async function askForJson<T>(system: string, schema: { [key: string]: unknown }, content: string, maxTokens: number): Promise<T> {
+// Asks Claude to answer by "calling" a tool whose input is the JSON shape we
+// want. Unlike strict structured outputs, this has no limit on how big the
+// shape can be; conform() then repairs anything that doesn't match it.
+export async function askForJson<T>(system: string, schema: Schema, content: string, maxTokens: number): Promise<T> {
   const client = new Anthropic();
   const response = await client.messages.create({
     model: MODEL,
     max_tokens: maxTokens,
     system,
-    output_config: { format: { type: "json_schema", schema } },
+    tools: [
+      {
+        name: "submit",
+        description: "Submit your complete answer in exactly this shape.",
+        input_schema: schema as Anthropic.Tool.InputSchema,
+      },
+    ],
+    tool_choice: { type: "tool", name: "submit" },
     messages: [{ role: "user", content }],
   });
   if (response.stop_reason === "max_tokens") {
     throw new Error("The answer was cut off because it was too long.");
   }
-  const text = response.content.map((block) => (block.type === "text" ? block.text : "")).join("");
-  return JSON.parse(text) as T;
+  const block = response.content.find((b) => b.type === "tool_use");
+  if (!block || block.type !== "tool_use") throw new Error("Claude didn't return an answer in the expected shape.");
+  return conform(schema, block.input) as T;
 }
 
 export function cleanPages(pages: unknown): PageText[] {

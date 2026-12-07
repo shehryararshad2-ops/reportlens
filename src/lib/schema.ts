@@ -1,12 +1,12 @@
-// The JSON shapes Claude must return. Structured outputs guarantee each
-// response parses and matches its schema.
+// The JSON shapes Claude must return. Claude answers through a tool whose
+// input is this shape, and conform() repairs anything that doesn't match.
 //
-// Structured outputs allow at most 16 nullable ("union") fields across a
-// request, so missing values are expressed without nulls: a figure that
+// Missing values are expressed without nulls where possible: a figure that
 // isn't in the report is simply left out of the list, and an empty side of a
 // comparison uses page 0 and an empty quote.
 
 import { METRICS, UNITS } from "./types";
+import type { Schema } from "./conform";
 
 const str = { type: "string" };
 const int = { type: "integer" };
@@ -16,9 +16,9 @@ const nullableNum = { anyOf: [{ type: "number" }, { type: "null" }] };
 const severity = { type: "string", enum: ["high", "medium", "low"] };
 const list = (items: unknown) => ({ type: "array", items });
 
-const obj = (properties: Record<string, unknown>) => ({
+const obj = (properties: Record<string, unknown>): Schema => ({
   type: "object",
-  properties,
+  properties: properties as Record<string, Schema>,
   required: Object.keys(properties),
   additionalProperties: false,
 });
