@@ -31,7 +31,8 @@ export async function extractPages(
   return pages;
 }
 
-// Phrase -> weight. Higher weight = more likely to hold diligence-relevant content.
+// Phrase -> weight. Higher weight = more likely to hold content an investor needs,
+// including the statement lines the health scorecard is calculated from.
 const SIGNALS: [RegExp, number][] = [
   [/principal risks?/gi, 6],
   [/material uncertainty/gi, 6],
@@ -41,6 +42,11 @@ const SIGNALS: [RegExp, number][] = [
   [/income statement|statement of comprehensive income|profit and loss/gi, 4],
   [/statement of financial position|balance sheet/gi, 4],
   [/cash flow statement|statement of cash flows/gi, 4],
+  [/net cash (from|generated (from|by)|inflow from) operating activities/gi, 5],
+  [/weighted average number of (ordinary )?shares/gi, 4],
+  [/earnings per share/gi, 3],
+  [/dividends? paid/gi, 3],
+  [/purchase of property, plant|capital expenditure/gi, 3],
   [/financial highlights|highlights/gi, 3],
   [/business model/gi, 3],
   [/key audit matters?/gi, 3],

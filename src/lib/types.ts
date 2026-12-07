@@ -28,6 +28,28 @@ export type Risk = Cited & {
 
 export type SwotPoint = { text: string; page: number };
 
+// Raw numbers the AI copies out of the accounts. The scorecard maths is done
+// in code from these (see scorecard.ts), never by the AI.
+export type FigureKey =
+  | "revenue"
+  | "revenue_prior"
+  | "operating_profit"
+  | "net_profit"
+  | "operating_cash_flow"
+  | "capex"
+  | "net_debt"
+  | "interest_expense"
+  | "dividends_paid"
+  | "shares"
+  | "shares_prior";
+
+export type Figure = Cited & { value: number };
+
+export type Figures = Record<FigureKey, Figure | null>;
+
+export type Point = { text: string; page: number };
+export type WatchItem = { metric: string; why: string };
+
 export type Memo = {
   company: {
     name: string;
@@ -48,7 +70,13 @@ export type Memo = {
     threats: SwotPoint[];
   };
   red_flags: Risk[];
-  questions: string[];
+  figures: Figures;
+  investor: {
+    case_for: Point[];
+    case_against: Point[];
+    must_believe: string[];
+    watch_next: WatchItem[];
+  };
 };
 
 export type AnalysisResult = {

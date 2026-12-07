@@ -52,6 +52,10 @@ export function verifyMemo(memo: Memo, pages: PageText[]) {
   for (const k of memo.kpis) k.check = check(k, digitsOf(k.value));
   for (const r of memo.risks) r.check = check(r);
   for (const f of memo.red_flags) f.check = check(f);
+  // Scorecard inputs: the quote must contain the number itself.
+  for (const fig of Object.values(memo.figures ?? {})) {
+    if (fig) fig.check = check(fig, String(Math.abs(fig.value)));
+  }
 
   return { checked, matched };
 }

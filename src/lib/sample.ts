@@ -10,8 +10,8 @@ export const SAMPLE: AnalysisResult = {
     totalPages: 184,
     pagesRead: [1, 2, 3, 4, 6, 7, 12, 14, 15, 18, 22, 38, 39, 40, 41, 42, 96, 97, 102, 118, 119, 120, 122, 124, 141, 166],
     model: "sample",
-    checked: 13,
-    matched: 12,
+    checked: 24,
+    matched: 23,
     sample: true,
   },
   memo: {
@@ -67,10 +67,41 @@ export const SAMPLE: AnalysisResult = {
       { title: "Large gap between adjusted and statutory profit", detail: "£40.3m of items were excluded from adjusted profit, mostly restructuring and a site impairment. Worth checking how recurring these really are.", severity: "medium", page: 96, quote: "adjusting items totalling £40.3m, principally restructuring costs and the impairment", check: "matched" },
       { title: "Change of auditor", detail: "The company switched auditors this year. Usually routine, but worth asking why.", severity: "low", page: 102, quote: "following a competitive tender, the Board appointed a new external auditor", check: "matched" },
     ],
-    questions: [
-      "How much of the 2026 contract renewal is already agreed, and on what pricing?",
-      "Which of the £40.3m adjusting items do you expect to recur next year?",
-      "What would net debt look like if the automation programme slips by a year?",
-    ],
+    figures: {
+      revenue: { value: 1204.3, page: 3, quote: "Group revenue increased by 6.0% to £1,204.3m", check: "matched" },
+      revenue_prior: { value: 1136.1, page: 3, quote: "Group revenue increased by 6.0% to £1,204.3m (2024: £1,136.1m)", check: "matched" },
+      operating_profit: { value: 42.9, page: 118, quote: "Operating profit 42.9 55.6", check: "matched" },
+      net_profit: { value: 23.6, page: 118, quote: "Profit for the year 23.6 30.8", check: "matched" },
+      operating_cash_flow: { value: 68.9, page: 122, quote: "Net cash generated from operating activities 68.9 79.4", check: "matched" },
+      capex: { value: 46.5, page: 122, quote: "Purchase of property, plant and equipment (46.5) (43.7)", check: "matched" },
+      net_debt: { value: 212.6, page: 18, quote: "Net debt at the year end was £212.6m (2024: £188.0m)", check: "matched" },
+      interest_expense: { value: 11.4, page: 118, quote: "Finance costs (11.4) (14.7)", check: "matched" },
+      dividends_paid: { value: 18.2, page: 122, quote: "Dividends paid to shareholders (18.2) (18.0)", check: "matched" },
+      shares: { value: 412.5, page: 124, quote: "Weighted average number of shares (millions) 412.5 411.8", check: "matched" },
+      shares_prior: { value: 411.8, page: 124, quote: "Weighted average number of shares (millions) 412.5 411.8", check: "matched" },
+    },
+    investor: {
+      case_for: [
+        { text: "Margins are recovering as ingredient and energy costs ease, and adjusted profit rose 23%.", page: 14 },
+        { text: "Profit is turning into cash well: operating cash flow was well above operating profit.", page: 122 },
+        { text: "The automation programme targets £9m of yearly savings by 2027, which would lift margins further.", page: 22 },
+      ],
+      case_against: [
+        { text: "Two supermarkets bring in 58% of sales, and one contract is up for renewal in 2026.", page: 39 },
+        { text: "Net debt rose to £212.6m, which is high next to statutory operating profit.", page: 18 },
+        { text: "Statutory profit fell while adjusted profit rose, because £40.3m of costs were left out of the adjusted figure.", page: 96 },
+        { text: "Sales growth came almost entirely from price rises, not from selling more meals.", page: 3 },
+      ],
+      must_believe: [
+        "The 2026 supermarket contract renews without a big price cut.",
+        "The £40.3m of restructuring and impairment costs really are one-offs and don't come back next year.",
+        "Margins keep recovering towards pre-2022 levels as automation savings arrive.",
+      ],
+      watch_next: [
+        { metric: "Outcome of the 2026 contract renewal", why: "It covers a large share of sales, so the price agreed will drive next year's profit." },
+        { metric: "Net debt and leverage", why: "If net debt keeps rising while cash generation falls, the dividend and covenant headroom come under pressure." },
+        { metric: "Size of adjusting items", why: "Another large set of 'one-off' costs would suggest they are really part of running the business." },
+      ],
+    },
   },
 };

@@ -1,6 +1,6 @@
 # ReportLens
 
-Upload a company's annual report and get a one-page memo: what the company does, key figures, top risks, a SWOT, red flags and questions for management. Every point carries the page it came from, and every quoted figure is checked against the report text.
+Upload a company's annual report and get a plain-English briefing for ordinary investors: what the company does, a health check (profitability, debt, cash generation, dividend safety, dilution) calculated in code from the report's own figures, the case for and against, key figures, top risks, red flags, a SWOT and what to watch at the next results. Every point carries the page it came from, and every quoted figure is checked against the report text.
 
 **Live demo:** https://reportlens-rosy.vercel.app
 

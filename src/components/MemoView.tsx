@@ -1,6 +1,7 @@
-import type { AnalysisResult, Kpi, Risk, Severity, SwotPoint } from "@/lib/types";
+import type { AnalysisResult, Kpi, Point, Risk, Severity, SwotPoint } from "@/lib/types";
 import { PageRef } from "./PageRef";
 import { CheckNote } from "./CheckNote";
+import { Scorecard } from "./Scorecard";
 
 type Props = {
   result: AnalysisResult;
@@ -10,11 +11,13 @@ type Props = {
 
 const SECTIONS = [
   ["summary", "The short version"],
+  ["health", "Health check"],
+  ["case", "For and against"],
   ["figures", "Key figures"],
   ["risks", "Top risks"],
-  ["swot", "SWOT"],
   ["flags", "Red flags"],
-  ["questions", "Questions for management"],
+  ["swot", "SWOT"],
+  ["watch", "What to watch next"],
 ] as const;
 
 export function MemoView({ result, pdfUrl, onReset }: Props) {
@@ -104,6 +107,28 @@ export function MemoView({ result, pdfUrl, onReset }: Props) {
             </ul>
           </Section>
 
+          <Section id="health" title="Health check">
+            {memo.figures ? (
+              <Scorecard figures={memo.figures} unit={c.currency} pdfUrl={pdfUrl} />
+            ) : (
+              <p className="text-slate">This memo was made before the health check existed.</p>
+            )}
+          </Section>
+
+          {memo.investor && (
+          <Section id="case" title="For and against">
+              <div className="grid gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-2">
+                <PointBox title="The case for" tone="text-good" points={memo.investor.case_for} pdfUrl={pdfUrl} />
+                <PointBox title="The case against" tone="text-risk" points={memo.investor.case_against} pdfUrl={pdfUrl} />
+              </div>
+              <h3 className="mt-8 font-serif text-lg font-semibold">For this to be a good investment, you’d have to believe…</h3>
+              <ul className="mt-3 max-w-[64ch] list-disc space-y-2 pl-5 font-serif text-lg leading-relaxed marker:text-slate">
+                {memo.investor.must_believe.map((b, i) => (
+                  <li key={i}>{b}</li>
+                ))}
+                </ul>
+            </Section>
+          )}
           <Section id="figures" title="Key figures">
             <div className="divide-y divide-rule border-y border-rule">
               {memo.kpis.map((k, i) => (
@@ -120,15 +145,6 @@ export function MemoView({ result, pdfUrl, onReset }: Props) {
             </ol>
           </Section>
 
-          <Section id="swot" title="SWOT">
-            <div className="grid gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-2">
-              <SwotBox title="Strengths" points={memo.swot.strengths} pdfUrl={pdfUrl} />
-              <SwotBox title="Weaknesses" points={memo.swot.weaknesses} pdfUrl={pdfUrl} />
-              <SwotBox title="Opportunities" points={memo.swot.opportunities} pdfUrl={pdfUrl} />
-              <SwotBox title="Threats" points={memo.swot.threats} pdfUrl={pdfUrl} />
-            </div>
-          </Section>
-
           <Section id="flags" title="Red flags">
             {memo.red_flags.length === 0 ? (
               <p className="text-slate">No red flags found in the pages read. That isn’t a clean bill of health, just nothing that stood out.</p>
@@ -141,18 +157,37 @@ export function MemoView({ result, pdfUrl, onReset }: Props) {
             )}
           </Section>
 
-          <Section id="questions" title="Questions for management">
-            <ul className="max-w-[64ch] list-disc space-y-2.5 pl-5 font-serif text-lg leading-relaxed marker:text-slate">
-              {memo.questions.map((q, i) => (
-                <li key={i}>{q}</li>
-              ))}
-            </ul>
+          <Section id="swot" title="SWOT">
+            <div className="grid gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-2">
+              <SwotBox title="Strengths" points={memo.swot.strengths} pdfUrl={pdfUrl} />
+              <SwotBox title="Weaknesses" points={memo.swot.weaknesses} pdfUrl={pdfUrl} />
+              <SwotBox title="Opportunities" points={memo.swot.opportunities} pdfUrl={pdfUrl} />
+              <SwotBox title="Threats" points={memo.swot.threats} pdfUrl={pdfUrl} />
+            </div>
           </Section>
+
+          {memo.investor && (
+            <Section id="watch" title="What to watch next">
+              <p className="mb-4 max-w-[64ch] text-slate">Check these when the company next reports.</p>
+              <ol className="space-y-4">
+                {memo.investor.watch_next.map((w, i) => (
+                  <li key={i} className="grid grid-cols-[2rem_1fr] gap-x-3">
+                    <span className="num font-serif text-2xl leading-none text-slate">{i + 1}</span>
+                    <div>
+                      <div className="font-semibold">{w.metric}</div>
+                      <p className="mt-0.5 max-w-[62ch] leading-relaxed text-ink/85">{w.why}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
 
           <footer className="mt-14 border-t border-rule pt-5 text-[0.8125rem] leading-relaxed text-slate">
             Generated by AI from {meta.fileName}, reading {meta.pagesRead.length} of {meta.totalPages} pages.{" "}
-            {meta.matched} of {meta.checked} quoted figures and risks were matched word for word to the report text. Check
-            figures against the report before relying on them.
+            {meta.matched} of {meta.checked} quoted figures and risks were matched word for word to the report text. Health check ratios are calculated in code from the report’s own figures. Check
+            figures against the report before relying on them. This is general information, not financial advice, and
+            never a recommendation to buy or sell.
           </footer>
         </article>
       </div>
@@ -264,6 +299,21 @@ function SwotBox({ title, points, pdfUrl }: { title: string; points: SwotPoint[]
   return (
     <div className="bg-sheet p-5">
       <h3 className="mb-3 font-serif text-lg font-semibold">{title}</h3>
+      <ul className="space-y-2.5 text-[0.9375rem] leading-relaxed">
+        {points.map((p, i) => (
+          <li key={i}>
+            {p.text} <PageRef page={p.page} pdfUrl={pdfUrl} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PointBox({ title, tone, points, pdfUrl }: { title: string; tone: string; points: Point[]; pdfUrl?: string }) {
+  return (
+    <div className="bg-sheet p-5">
+      <h3 className={`mb-3 font-serif text-lg font-semibold ${tone}`}>{title}</h3>
       <ul className="space-y-2.5 text-[0.9375rem] leading-relaxed">
         {points.map((p, i) => (
           <li key={i}>
