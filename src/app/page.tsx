@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { extractPages, selectPages } from "@/lib/pages";
-import { SAMPLE } from "@/lib/sample";
-import type { AnalysisResult } from "@/lib/types";
+import { COMPARE_BUDGET, extractPages, PROMISE_SIGNALS, selectPages } from "@/lib/pages";
+import { SAMPLE, SAMPLE_COMPARISON, SAMPLE_QUOTE } from "@/lib/sample";
+import type { AnalysisResult, ComparisonResult, PageText } from "@/lib/types";
 import { MemoView } from "@/components/MemoView";
+import type { CompareState } from "@/components/Comparison";
 
-type Stage = "reading" | "selecting" | "analysing";
+type Stage = "reading" | "reading-prior" | "selecting" | "analysing";
 
 type State =
   | { kind: "idle"; error?: string }
@@ -14,15 +15,35 @@ type State =
   | { kind: "done"; result: AnalysisResult };
 
 const STEPS: { stage: Stage; label: string }[] = [
-  { stage: "reading", label: "Reading the PDF" },
+  { stage: "reading", label: "Reading the report" },
+  { stage: "reading-prior", label: "Reading last year’s report" },
   { stage: "selecting", label: "Picking the pages that matter" },
-  { stage: "analysing", label: "Writing the memo and checking every quote" },
+  { stage: "analysing", label: "Analysing, calculating and checking every figure" },
 ];
+
+function isPdf(f: File) {
+  return f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({ error: "The server took too long to answer. Try again." }));
+  if (!res.ok) throw new Error(data.error);
+  return data as T;
+}
 
 export default function Home() {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [file, setFile] = useState<File | null>(null);
+  const [prior, setPrior] = useState<File | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string>();
+  const [compare, setCompare] = useState<CompareState>({ kind: "none" });
+  const currentPages = useRef<PageText[]>([]);
+  const priorInputRef = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [server, setServer] = useState<{ requiresCode: boolean; configured: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -39,9 +60,44 @@ export default function Home() {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
   }, [pdfUrl]);
 
+  const priorUrl = compare.kind === "done" ? compare.priorUrl : undefined;
+  useEffect(() => () => {
+    if (priorUrl) URL.revokeObjectURL(priorUrl);
+  }, [priorUrl]);
+
+  function choosePrior(f: File | undefined) {
+    if (!f) return;
+    if (!isPdf(f)) {
+      setState({ kind: "idle", error: "Last year’s report needs to be a PDF too." });
+      return;
+    }
+    setPrior(f);
+  }
+
+  // Compares last year's report with this year's. Runs alongside the main
+  // analysis, or later when a report is added from the memo page.
+  async function runCompare(priorFile: File, current: PageText[], priorPages?: PageText[]) {
+    setCompare({ kind: "working", fileName: priorFile.name });
+    try {
+      const pages = priorPages ?? (await extractPages(priorFile, () => {}));
+      const priorSel = selectPages(pages, PROMISE_SIGNALS, COMPARE_BUDGET);
+      if (priorSel.length === 0) throw new Error("No readable text was found in last year’s PDF.");
+      const currentSel = selectPages(current, PROMISE_SIGNALS, COMPARE_BUDGET);
+      const result = await postJson<ComparisonResult>("/api/compare", {
+        prior: priorSel,
+        current: currentSel,
+        priorFileName: priorFile.name,
+        code,
+      });
+      setCompare({ kind: "done", result, priorUrl: URL.createObjectURL(priorFile) });
+    } catch (err) {
+      setCompare({ kind: "none", error: err instanceof Error ? err.message : "The comparison failed. Try again." });
+    }
+  }
+
   function choose(f: File | undefined) {
     if (!f) return;
-    if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) {
+    if (!isPdf(f)) {
       setState({ kind: "idle", error: "That file isn’t a PDF. Annual reports are usually on the company’s investor relations page as a PDF." });
       return;
     }
@@ -52,10 +108,18 @@ export default function Home() {
   async function analyse() {
     if (!file) return;
     try {
+      setCompare({ kind: "none" });
       setState({ kind: "working", stage: "reading", done: 0 });
-      const pages = await extractPages(file, (done, total) =>
-        setState({ kind: "working", stage: "reading", done, total }),
-      );
+      const pages = await extractPages(file, (done, total) => setState({ kind: "working", stage: "reading", done, total }));
+      currentPages.current = pages;
+
+      let priorPages: PageText[] | undefined;
+      if (prior) {
+        setState({ kind: "working", stage: "reading-prior", done: 0 });
+        priorPages = await extractPages(prior, (done, total) =>
+          setState({ kind: "working", stage: "reading-prior", done, total }),
+        );
+      }
 
       setState({ kind: "working", stage: "selecting" });
       const selected = selectPages(pages);
@@ -64,31 +128,52 @@ export default function Home() {
       }
 
       setState({ kind: "working", stage: "analysing" });
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pages: selected, fileName: file.name, totalPages: pages.length, code }),
+      // The comparison runs at the same time and appears when it's ready.
+      if (prior) void runCompare(prior, pages, priorPages);
+      const data = await postJson<AnalysisResult>("/api/analyze", {
+        pages: selected,
+        fileName: file.name,
+        totalPages: pages.length,
+        code,
       });
-      const data = await res.json().catch(() => ({ error: "The server took too long to answer. Try again." }));
-      if (!res.ok) throw new Error(data.error);
 
       setPdfUrl(URL.createObjectURL(file));
-      setState({ kind: "done", result: data as AnalysisResult });
+      setState({ kind: "done", result: data });
       window.scrollTo(0, 0);
     } catch (err) {
+      setCompare({ kind: "none" });
       setState({ kind: "idle", error: err instanceof Error ? err.message : "Something went wrong. Try again." });
     }
   }
 
   function reset() {
     setFile(null);
+    setPrior(null);
     setPdfUrl(undefined);
+    setCompare({ kind: "none" });
+    currentPages.current = [];
     setState({ kind: "idle" });
     window.scrollTo(0, 0);
   }
 
   if (state.kind === "done") {
-    return <MemoView result={state.result} pdfUrl={pdfUrl} onReset={reset} />;
+    const sample = Boolean(state.result.meta.sample);
+    return (
+      <MemoView
+        result={state.result}
+        pdfUrl={pdfUrl}
+        onReset={reset}
+        compare={sample ? { kind: "done", result: SAMPLE_COMPARISON } : compare}
+        onAddPrior={(f) => {
+          if (!isPdf(f)) {
+            setCompare({ kind: "none", error: "Last year’s report needs to be a PDF." });
+            return;
+          }
+          void runCompare(f, currentPages.current);
+        }}
+        sampleQuote={sample ? SAMPLE_QUOTE : undefined}
+      />
+    );
   }
 
   const working = state.kind === "working";
@@ -103,18 +188,19 @@ export default function Home() {
       <section className="grid gap-12 pt-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:pt-20">
         <div>
           <h1 className="font-serif text-[2.75rem] font-semibold leading-[1.05] tracking-tight sm:text-6xl">
-            Read a 200 page annual report in{" "}
-            <span className="marker-sweep draw-in">five minutes.</span>
+            Understand a company before you{" "}
+            <span className="marker-sweep draw-in">own its shares.</span>
           </h1>
           <p className="mt-6 max-w-[52ch] text-lg leading-relaxed text-slate">
-            Upload a company’s annual report. You get a one page memo with the key figures, top risks, a SWOT and any red
-            flags, with a page number on every point so you can check it.
+            Upload a company’s annual report and get a plain-English health check, the share price in context, five-year
+            trends, red flags and the case for and against. Every figure links to the page it came from. No tips, no
+            verdicts: the facts, so you can decide.
           </p>
           <button
             onClick={() => setState({ kind: "done", result: SAMPLE })}
             className="mt-6 text-[0.9375rem] font-medium underline decoration-marker decoration-2 underline-offset-4 hover:decoration-ink"
           >
-            See a sample memo
+            See a sample
           </button>
         </div>
 
@@ -146,6 +232,42 @@ export default function Home() {
                   <p className="font-serif text-xl font-semibold">Drop an annual report PDF here</p>
                   <p className="mt-1 text-sm text-slate">Text based PDFs from the company’s investor relations page work best.</p>
                 </>
+              )}
+
+              {file && (
+                <div className="mt-5 border-t border-rule pt-4 text-sm">
+                  {prior ? (
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span>
+                        <span className="text-slate">Last year’s report: </span>
+                        <span className="break-words font-medium">{prior.name}</span>
+                      </span>
+                      <button onClick={() => setPrior(null)} className="text-slate underline decoration-rule underline-offset-2 hover:text-ink">
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => priorInputRef.current?.click()}
+                        className="font-medium underline decoration-marker decoration-2 underline-offset-4 hover:decoration-ink"
+                      >
+                        Add last year’s report too (optional)
+                      </button>
+                      <p className="mt-1 text-slate">Unlocks “what changed since last year” and the promises tracker.</p>
+                    </>
+                  )}
+                  <input
+                    ref={priorInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="sr-only"
+                    onChange={(e) => {
+                      choosePrior(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
               )}
 
               <input
@@ -210,8 +332,8 @@ export default function Home() {
             <div className="rounded-lg border border-rule bg-sheet p-8" aria-live="polite">
               <p className="font-serif text-xl font-semibold">Working on {file?.name}</p>
               <ol className="mt-6 space-y-4">
-                {STEPS.map((s, i) => {
-                  const current = STEPS.findIndex((x) => x.stage === state.stage);
+                {STEPS.filter((s) => prior || s.stage !== "reading-prior").map((s, i, steps) => {
+                  const current = steps.findIndex((x) => x.stage === state.stage);
                   const status = i < current ? "done" : i === current ? "now" : "later";
                   return (
                     <li key={s.stage} className="flex gap-3">
@@ -224,13 +346,15 @@ export default function Home() {
                       </span>
                       <div className={status === "later" ? "text-slate" : ""}>
                         {s.label}
-                        {status === "now" && s.stage === "reading" && state.total && (
+                        {status === "now" && (s.stage === "reading" || s.stage === "reading-prior") && state.total && (
                           <span className="num block text-sm text-slate">
                             Page {state.done} of {state.total}
                           </span>
                         )}
                         {status === "now" && s.stage === "analysing" && (
-                          <span className="block text-sm text-slate">Usually takes one to two minutes.</span>
+                          <span className="block text-sm text-slate">
+                            Usually takes one to two minutes.{prior ? " The comparison with last year follows shortly after." : ""}
+                          </span>
                         )}
                       </div>
                     </li>
@@ -248,8 +372,8 @@ export default function Home() {
           {[
             ["Your browser reads the PDF", "The text is pulled out on your device. Only the text of the pages that matter is sent for analysis, and nothing is stored."],
             ["The relevant pages are picked", "Highlights, strategy, principal risks, audit report and the accounts are kept. Most of the rest is skipped."],
-            ["Claude writes the memo", "Every point comes with the page it was taken from, and figures come with an exact quote."],
-            ["Every quote is checked", "Each quote is searched for in the real page text. Anything that doesn’t match is flagged for you to check."],
+            ["Claude reads it like an analyst", "It writes the plain-English analysis and copies the key figures out of the accounts, each with the page it came from."],
+            ["The maths is done in code", "Every figure is checked against the page text. Only matched figures are used, and the ratios are calculated by ReportLens, not guessed by AI."],
           ].map(([title, body], i) => (
             <li key={title}>
               <span className="num font-serif text-3xl text-slate">{i + 1}</span>
@@ -261,7 +385,7 @@ export default function Home() {
       </section>
 
       <footer className="mt-24 text-sm text-slate">
-        Built by Shehryar as a personal project. AI output can be wrong, so check figures against the report before relying on them.
+        Built by Shehryar as a personal project. ReportLens gives information, not financial advice. AI output can be wrong, so check figures against the report before relying on them.
       </footer>
     </main>
   );

@@ -31,8 +31,10 @@ export async function extractPages(
   return pages;
 }
 
-// Phrase -> weight. Higher weight = more likely to hold diligence-relevant content.
-const SIGNALS: [RegExp, number][] = [
+// Phrase -> weight. Higher weight = more likely to hold content worth reading.
+type Signals = [RegExp, number][];
+
+export const MEMO_SIGNALS: Signals = [
   [/principal risks?/gi, 6],
   [/material uncertainty/gi, 6],
   [/going concern/gi, 5],
@@ -41,6 +43,10 @@ const SIGNALS: [RegExp, number][] = [
   [/income statement|statement of comprehensive income|profit and loss/gi, 4],
   [/statement of financial position|balance sheet/gi, 4],
   [/cash flow statement|statement of cash flows/gi, 4],
+  [/five[- ]year (summary|record|review)|financial record|historical summary/gi, 5],
+  [/earnings per share/gi, 3],
+  [/dividends? per share|final dividend|interim dividend/gi, 3],
+  [/ordinary shares in issue|share capital|number of shares/gi, 3],
   [/financial highlights|highlights/gi, 3],
   [/business model/gi, 3],
   [/key audit matters?/gi, 3],
@@ -49,25 +55,42 @@ const SIGNALS: [RegExp, number][] = [
   [/net debt|borrowings|covenant/gi, 3],
   [/operating profit|profit before tax|EBITDA/gi, 3],
   [/contingent liabilit/gi, 3],
+  [/share buy-?back|capital allocation/gi, 2],
   [/chief executive|chair('|’)?s (statement|letter)/gi, 2],
   [/strategy|strategic/gi, 2],
-  [/outlook/gi, 2],
+  [/outlook|guidance/gi, 2],
   [/impairment/gi, 2],
   [/revenue|turnover/gi, 2],
   [/auditor/gi, 1],
   [/risk/gi, 1],
 ];
 
-const PAGE_CHAR_CAP = 6000; // trim very dense pages (e.g. long notes tables)
-const TOTAL_CHAR_BUDGET = 150_000; // roughly 40k tokens of input
+// For comparing two years: what management promised, and what happened.
+export const PROMISE_SIGNALS: Signals = [
+  [/principal risks?/gi, 5],
+  [/outlook|guidance|looking ahead|current trading/gi, 5],
+  [/\btargets?\b|ambition|\baim(s|ing)? to\b|we (will|expect|plan|intend)/gi, 4],
+  [/priorit(y|ies)|strategic (objectives|pillars|progress)/gi, 4],
+  [/chief executive|chair('|’)?s (statement|letter)/gi, 4],
+  [/key performance indicators?|\bKPIs?\b/gi, 3],
+  [/medium[- ]term|by (20\d\d|the end of)/gi, 3],
+  [/financial highlights|highlights|our year/gi, 3],
+  [/strategy|strategic/gi, 2],
+  [/new risk|emerging risk|risk (removed|no longer)/gi, 3],
+  [/dividend policy|capital allocation/gi, 2],
+];
 
-export function selectPages(pages: PageText[]): PageText[] {
+const PAGE_CHAR_CAP = 6000; // trim very dense pages (e.g. long notes tables)
+export const MEMO_BUDGET = 150_000; // roughly 40k tokens of input
+export const COMPARE_BUDGET = 70_000; // per report, when comparing two years
+
+export function selectPages(pages: PageText[], signals: Signals = MEMO_SIGNALS, budget = MEMO_BUDGET): PageText[] {
   // Skip blank and image-only pages. Keep short ones: highlights pages are often brief.
   const withText = pages.filter((p) => p.text.length > 40);
 
   const scored = withText.map((p) => {
     let score = 0;
-    for (const [re, weight] of SIGNALS) {
+    for (const [re, weight] of signals) {
       const hits = p.text.match(re)?.length ?? 0;
       score += Math.min(hits, 4) * weight;
     }
@@ -81,7 +104,7 @@ export function selectPages(pages: PageText[]): PageText[] {
   const chosen: typeof scored = [];
   let used = 0;
   for (const p of [...opening, ...rest]) {
-    if (used + p.text.length > TOTAL_CHAR_BUDGET) continue;
+    if (used + p.text.length > budget) continue;
     if (p.score === 0 && !opening.includes(p)) continue;
     chosen.push(p);
     used += p.text.length;
