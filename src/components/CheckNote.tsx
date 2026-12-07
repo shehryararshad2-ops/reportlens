@@ -2,12 +2,13 @@ import type { CheckStatus } from "@/lib/types";
 
 // Shows whether the AI's quote was actually found in the report text,
 // with the quote itself one click away.
-export function CheckNote({ status, quote }: { status?: CheckStatus; quote: string }) {
+export function CheckNote({ status, quote, prefix }: { status?: CheckStatus; quote: string; prefix?: string }) {
   if (!status) return null;
 
   const text = {
     matched: "Matched to the report",
     "page-corrected": "Matched on a different page, reference fixed",
+    "number-found": "Figure found on the page, wording not matched",
     "not-found": "Not matched, check by hand",
   }[status];
 
@@ -20,6 +21,7 @@ export function CheckNote({ status, quote }: { status?: CheckStatus; quote: stri
         <span aria-hidden className="mr-1.5 inline-block w-3 text-center font-semibold">
           {mark}
         </span>
+        {prefix && <span className="mr-1">{prefix}</span>}
         {text}
         <span className="no-print ml-1.5 underline decoration-rule underline-offset-2 group-open:hidden">
           Show source text
