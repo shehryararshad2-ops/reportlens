@@ -7,9 +7,9 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ReportLens: annual reports, summarised with sources",
+  title: "ReportLens: understand a company before you own its shares",
   description:
-    "Upload a company's annual report and get a one-page memo of key figures, risks, SWOT and red flags, with a page reference on every point.",
+    "Upload a company's annual report and get a plain-English health check, the share price in context, trends, red flags and the case for and against, with every figure linked to its page. Facts, not advice.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
