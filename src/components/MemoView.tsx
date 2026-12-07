@@ -116,7 +116,7 @@ export function MemoView({ result, pdfUrl, onReset }: Props) {
           </Section>
 
           {memo.investor && (
-          <Section id="case" title="For and against">
+            <Section id="case" title="For and against">
               <div className="grid gap-px overflow-hidden rounded-md border border-rule bg-rule sm:grid-cols-2">
                 <PointBox title="The case for" tone="text-good" points={memo.investor.case_for} pdfUrl={pdfUrl} />
                 <PointBox title="The case against" tone="text-risk" points={memo.investor.case_against} pdfUrl={pdfUrl} />
@@ -126,9 +126,10 @@ export function MemoView({ result, pdfUrl, onReset }: Props) {
                 {memo.investor.must_believe.map((b, i) => (
                   <li key={i}>{b}</li>
                 ))}
-                </ul>
+              </ul>
             </Section>
           )}
+
           <Section id="figures" title="Key figures">
             <div className="divide-y divide-rule border-y border-rule">
               {memo.kpis.map((k, i) => (
